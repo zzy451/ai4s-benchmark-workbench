@@ -45,9 +45,14 @@
       submitAndExport: "校验并导出 JSON",
       conflictEmpty: "当前对象的该时间切片没有待处理的分歧锁卡或修订审批。",
       resolveLock: "锁定决策并导出记录",
-      approveChildRun: "批准更正并派生 Child Run",
+      approveChildRun: "核准并更新资料包 → 派生 Child Run",
       newChallengeTitle: "提交外部申诉 (Challenge / Appeal)",
       submitChallenge: "提交申诉",
+      addEvidenceBtn: "+ 补充证据",
+      supplementTitle: "补充缺失历史证据（更新资料包）",
+      supplementSub: "当自动检索遗漏关键文献、版本手册、执行日志或官方勘误时，在此补录并生成新版资料包，触发系统基于新包重新盲评（不直接手改分数）。",
+      supplementSubmit: "写入新版资料包并标记重评",
+      supplementCancel: "返回筛选",
       auditTitle: "人机一致率、覆盖度与人工成本审计",
       auditSub: "汇总 11 个冻结科学对象 (136 切面) 的基准信度指标，以及当前会话的实时人工操作统计。"
     },
@@ -86,9 +91,14 @@
       submitAndExport: "Validate & Export JSON",
       conflictEmpty: "No open Unit Card locks, Tier-2 conflicts, or Pass B approvals for this object.",
       resolveLock: "Lock Decision & Export",
-      approveChildRun: "Approve Correction & Spawn Child Run",
+      approveChildRun: "Approve & Update Packet → Spawn Child Run",
       newChallengeTitle: "Submit External Challenge / Appeal",
       submitChallenge: "Submit Challenge",
+      addEvidenceBtn: "+ Supplement",
+      supplementTitle: "Supplement Missing Historical Evidence (Update Packet)",
+      supplementSub: "Add missing pre-cutoff papers, manuals, execution logs, or errata to build a new immutable packet for LLM re-evaluation without manually overriding scores.",
+      supplementSubmit: "Build Updated Packet & Queue Re-eval",
+      supplementCancel: "Back to Triage",
       auditTitle: "Inter-Rater Reliability, Coverage & Effort Audit",
       auditSub: "Cohort reliability across 11 frozen scientific objects (136 cutoffs) alongside live session activity."
     }
@@ -121,11 +131,14 @@
     ovlForms: {},
     scoreForms: {},
     pendingExclusionFor: null,
+    addingSupplement: false,
+    packetVersions: {},
     sessionStats: {
       startedAt: Date.now(),
       triaged: 0,
       evaluationsSubmitted: 0,
       conflictsResolved: 0,
+      packetsUpdated: 0,
       childRunsSpawned: 0
     }
   };
@@ -366,11 +379,26 @@
     return renderRecordMode(obj, cutoff);
   }
 
+  function getPacketVersion(objId, cutoffDate) {
+    const key = `${objId}__${cutoffDate}`;
+    return state.packetVersions[key] || 1;
+  }
+
+  function bumpPacketVersion(objId, cutoffDate) {
+    const key = `${objId}__${cutoffDate}`;
+    state.packetVersions[key] = (state.packetVersions[key] || 1) + 1;
+    state.sessionStats.packetsUpdated += 1;
+    return state.packetVersions[key];
+  }
+
   /* ================= MODE A: EVIDENCE TRIAGE ================= */
   function renderTriageMode(obj, cutoff) {
     const items = obj.triageItems;
     const selected = items.find((i) => i.id === state.selectedTriageId) || items[0];
-    if (!selected) return `<div class="content-pad"><p class="form-help">No items queued.</p></div>`;
+    if (!selected && !state.addingSupplement) return `<div class="content-pad"><p class="form-help">No items queued.</p></div>`;
+
+    const pktVer = getPacketVersion(obj.id, cutoff.date);
+    const pktLabel = `PKT-${cutoff.date.slice(0, 4)}-v${pktVer}`;
 
     const statusLabel = (item) => {
       if (item.status === "included") return `<span class="tone-ok"><span class="dot dot-ok"></span>usable</span>`;
@@ -380,7 +408,7 @@
       return `<span><span class="dot dot-muted"></span>pending</span>`;
     };
 
-    const showExclusionPicker = state.pendingExclusionFor === selected.id;
+    const showExclusionPicker = selected && state.pendingExclusionFor === selected.id;
 
     const counts = {
       total: items.length,
@@ -390,101 +418,154 @@
       blocked: items.filter((i) => i.status === "blocked").length,
       pending: items.filter((i) => i.status === "pending").length
     };
-    const isSubstantiveSection = ["Methods", "Results", "Materials", "Proofs", "Implementation", "Correction Notice"].includes(selected.section);
+    const isSubstantiveSection = selected && ["Methods", "Results", "Materials", "Proofs", "Implementation", "Correction Notice", "Manual / Log"].includes(selected.section);
 
     return `
       <div class="triage-grid">
         <div class="triage-list">
+          <div class="triage-list-head">
+            <span class="packet-id">${escapeHtml(pktLabel)}</span>
+            <button type="button" class="link-action" data-toggle-supplement>${state.addingSupplement ? t("supplementCancel") : t("addEvidenceBtn")}</button>
+          </div>
           ${items.map((item) => `
-            <button type="button" class="triage-row ${item.id === selected.id ? "active" : ""}" data-triage-select="${item.id}">
+            <button type="button" class="triage-row ${!state.addingSupplement && selected && item.id === selected.id ? "active" : ""}" data-triage-select="${item.id}">
               <div class="triage-row-title">${escapeHtml(item.title)}</div>
               <div class="triage-row-meta">
-                <span>${escapeHtml(item.year)} · ${escapeHtml(item.section)}</span>
+                <span>${escapeHtml(item.year)} · ${escapeHtml(item.section)}${item.humanSupplemented ? " · 人工补录" : ""}</span>
                 ${statusLabel(item)}
               </div>
             </button>
           `).join("")}
         </div>
 
-        <div class="triage-detail">
-          <div>
-            <h2 class="article-title">${escapeHtml(selected.title)}</h2>
-            <div class="meta-strip">
-              <span><strong>${escapeHtml(selected.source)}</strong></span>
-              <span class="tabular">DOI: ${escapeHtml(selected.doi)}</span>
-              <span class="tabular">${escapeHtml(selected.year)}</span>
-              <span class="tabular">${escapeHtml(selected.page)} · ${escapeHtml(selected.section)}</span>
+        ${state.addingSupplement ? `
+          <div class="triage-detail">
+            <div>
+              <h2 class="article-title" style="margin-bottom:6px;">${t("supplementTitle")}</h2>
+              <p class="form-help" style="margin:0;">${t("supplementSub")}</p>
             </div>
-          </div>
 
-          <div class="passage-quote">${highlightExcerpt(selected.excerpt, selected.matchedTokens)}</div>
-
-          <div class="triage-checks">
-            <div class="triage-check-item">
-              <span class="triage-check-label">${state.lang === "zh" ? "正文位置硬规则" : "Section Eligibility Rule"}</span>
-              <span class="triage-check-val ${isSubstantiveSection ? "tone-ok" : "tone-warn"}">
-                ${isSubstantiveSection
-                  ? (state.lang === "zh" ? `${selected.section} 段 · 满足实质使用位置要求` : `${selected.section} · Eligible substantive section`)
-                  : (state.lang === "zh" ? `${selected.section} 段 · 疑似仅背景提及，建议核查排除` : `${selected.section} · Background section; verify exclusion`)}
-              </span>
-            </div>
-            <div class="triage-check-item">
-              <span class="triage-check-label">${state.lang === "zh" ? "历史时间边界核验" : "Temporal Cutoff Check"}</span>
-              <span class="triage-check-val tabular">${escapeHtml(selected.year)} <= ${escapeHtml(cutoff.date)} (${state.lang === "zh" ? "时间合法" : "Valid"})</span>
-            </div>
-            <div class="triage-check-item">
-              <span class="triage-check-label">${state.lang === "zh" ? "锁定对象标识符命中" : "Locked Identifier Match"}</span>
-              <span class="triage-check-val">${escapeHtml((selected.matchedTokens || []).join(", "))}</span>
-            </div>
-            <div class="triage-check-item">
-              <span class="triage-check-label">${state.lang === "zh" ? "对象本体归属" : "Target Object Identity"}</span>
-              <span class="triage-check-val">${escapeHtml(obj.name)} · ${escapeHtml(obj.subtype)}</span>
-            </div>
-          </div>
-
-          ${selected.exclusionReason ? `<p class="form-help" style="margin:0;">${state.lang === "zh" ? "已记录排除原因：" : "Recorded exclusion reason: "}${escapeHtml(selected.exclusionReason)}</p>` : ""}
-
-          ${showExclusionPicker ? `
-            <div class="editorial-note" style="margin-top:0;">
-              <div style="font-weight:600; color:var(--ink-primary); margin-bottom:8px;">${t("exclusionPrompt")}</div>
-              <div style="display:flex; flex-direction:column; gap:6px;">
-                ${t("exclusionReasons").map((reason) => `
-                  <button type="button" class="btn" style="justify-content:flex-start;" data-confirm-exclude="${escapeHtml(reason)}">${escapeHtml(reason)}</button>
-                `).join("")}
+            <div class="supplement-grid">
+              <div>
+                <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "证据归属通道" : "Evidence Channel"}</label>
+                <select class="input-select" id="suppKind">
+                  <option value="included">${state.lang === "zh" ? "下游实质使用 / 核心材料 (U_gen / OVL)" : "Substantive Downstream / Core Evidence (U_gen / OVL)"}</option>
+                  <option value="omega">${state.lang === "zh" ? "独立复现、反证或官方勘误 (ω 通道)" : "Independent Replication, Dispute, or Erratum (ω)"}</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? `发表/公开日期（必须 <= ${cutoff.date}）` : `Publication Date (must be <= ${cutoff.date})`}</label>
+                <input type="date" class="input-select" id="suppDate" value="${escapeHtml(cutoff.date)}" max="${escapeHtml(cutoff.date)}" />
+              </div>
+              <div>
+                <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "文献 / 手册 / 日志标题" : "Paper / Manual / Log Title"}</label>
+                <input type="text" class="input-select" id="suppTitle" placeholder="${state.lang === "zh" ? "例如：Independent wet-lab replication of..." : "e.g., Independent wet-lab replication of..."}" />
+              </div>
+              <div>
+                <label class="field-label" style="margin-top:0;">DOI / URL</label>
+                <input type="text" class="input-select" id="suppDoi" placeholder="10.1038/..." />
+              </div>
+              <div>
+                <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "出处期刊 / 平台" : "Venue / Source"}</label>
+                <input type="text" class="input-select" id="suppSource" placeholder="Nature / bioRxiv / GitHub Release" />
+              </div>
+              <div>
+                <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "正文位置与页码" : "Section & Page"}</label>
+                <input type="text" class="input-select" id="suppSection" value="Methods" placeholder="Methods / Results / Manual / Log" />
               </div>
             </div>
-          ` : ""}
 
-          <div>
-            <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "审核备注（可选，随核验记录留档）" : "Reviewer Note (optional, logged with decision)"}</label>
-            <textarea class="input-textarea" style="min-height:56px;" data-triage-note="${selected.id}" placeholder="${state.lang === "zh" ? "补充记录版本边界、实验对照或排除依据..." : "Add brief note on version scope, controls, or exclusion basis..."}">${escapeHtml(selected.note || "")}</textarea>
+            <div>
+              <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "关键原文摘录（必填，作为新资料包锚点）" : "Verbatim Excerpt (Required evidence anchor)"}</label>
+              <textarea class="input-textarea" id="suppExcerpt" placeholder="${state.lang === "zh" ? "粘贴原文中证明实质使用、独立复现或官方勘误的关键段落..." : "Paste the verbatim passage proving substantive use, replication, or erratum..."}"></textarea>
+            </div>
+
+            <div class="action-bar" style="justify-content:flex-start;">
+              <button type="button" class="btn btn-primary" data-submit-supplement>${t("supplementSubmit")}</button>
+              <button type="button" class="btn" data-toggle-supplement>${t("supplementCancel")}</button>
+            </div>
           </div>
+        ` : `
+          <div class="triage-detail">
+            <div>
+              <h2 class="article-title">${escapeHtml(selected.title)}</h2>
+              <div class="meta-strip">
+                <span><strong>${escapeHtml(selected.source)}</strong></span>
+                <span class="tabular">DOI: ${escapeHtml(selected.doi)}</span>
+                <span class="tabular">${escapeHtml(selected.year)}</span>
+                <span class="tabular">${escapeHtml(selected.page)} · ${escapeHtml(selected.section)}</span>
+              </div>
+            </div>
 
-          <div class="action-bar">
-            <div class="decision-dock" role="group" aria-label="Primary Triage Decision">
-              <button type="button" class="decision-btn is-include ${selected.status === "included" ? "active" : ""}" data-triage-action="included">
-                ${SVG_CHECK}<span>${t("triageInclude")}</span><span class="key-hint">I</span>
-              </button>
-              <button type="button" class="decision-btn is-omega ${selected.status === "omega" ? "active" : ""}" data-triage-action="omega">
-                ${SVG_SCALE}<span>${t("triageOmega")}</span><span class="key-hint">W</span>
-              </button>
-              <button type="button" class="decision-btn is-exclude ${selected.status === "excluded" ? "active" : ""}" data-triage-action="exclude_prompt">
-                ${SVG_CROSS}<span>${t("triageExclude")}</span><span class="key-hint">E</span>
+            <div class="passage-quote">${highlightExcerpt(selected.excerpt, selected.matchedTokens)}</div>
+
+            <div class="triage-checks">
+              <div class="triage-check-item">
+                <span class="triage-check-label">${state.lang === "zh" ? "正文位置硬规则" : "Section Eligibility Rule"}</span>
+                <span class="triage-check-val ${isSubstantiveSection ? "tone-ok" : "tone-warn"}">
+                  ${isSubstantiveSection
+                    ? (state.lang === "zh" ? `${selected.section} 段 · 满足实质使用位置要求` : `${selected.section} · Eligible substantive section`)
+                    : (state.lang === "zh" ? `${selected.section} 段 · 疑似仅背景提及，建议核查排除` : `${selected.section} · Background section; verify exclusion`)}
+                </span>
+              </div>
+              <div class="triage-check-item">
+                <span class="triage-check-label">${state.lang === "zh" ? "历史时间边界核验" : "Temporal Cutoff Check"}</span>
+                <span class="triage-check-val tabular">${escapeHtml(selected.year)} <= ${escapeHtml(cutoff.date)} (${state.lang === "zh" ? "时间合法" : "Valid"})</span>
+              </div>
+              <div class="triage-check-item">
+                <span class="triage-check-label">${state.lang === "zh" ? "锁定对象标识符命中" : "Locked Identifier Match"}</span>
+                <span class="triage-check-val">${escapeHtml((selected.matchedTokens || []).join(", "))}</span>
+              </div>
+              <div class="triage-check-item">
+                <span class="triage-check-label">${state.lang === "zh" ? "对象本体归属" : "Target Object Identity"}</span>
+                <span class="triage-check-val">${escapeHtml(obj.name)} · ${escapeHtml(obj.subtype)}</span>
+              </div>
+            </div>
+
+            ${selected.exclusionReason ? `<p class="form-help" style="margin:0;">${state.lang === "zh" ? "已记录排除原因：" : "Recorded exclusion reason: "}${escapeHtml(selected.exclusionReason)}</p>` : ""}
+
+            ${showExclusionPicker ? `
+              <div class="editorial-note" style="margin-top:0;">
+                <div style="font-weight:600; color:var(--ink-primary); margin-bottom:8px;">${t("exclusionPrompt")}</div>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  ${t("exclusionReasons").map((reason) => `
+                    <button type="button" class="btn" style="justify-content:flex-start;" data-confirm-exclude="${escapeHtml(reason)}">${escapeHtml(reason)}</button>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
+
+            <div>
+              <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "审核备注（可选，随核验记录留档）" : "Reviewer Note (optional, logged with decision)"}</label>
+              <textarea class="input-textarea" style="min-height:56px;" data-triage-note="${selected.id}" placeholder="${state.lang === "zh" ? "补充记录版本边界、实验对照或排除依据..." : "Add brief note on version scope, controls, or exclusion basis..."}">${escapeHtml(selected.note || "")}</textarea>
+            </div>
+
+            <div class="action-bar">
+              <div class="decision-dock" role="group" aria-label="Primary Triage Decision">
+                <button type="button" class="decision-btn is-include ${selected.status === "included" ? "active" : ""}" data-triage-action="included">
+                  ${SVG_CHECK}<span>${t("triageInclude")}</span><span class="key-hint">I</span>
+                </button>
+                <button type="button" class="decision-btn is-omega ${selected.status === "omega" ? "active" : ""}" data-triage-action="omega">
+                  ${SVG_SCALE}<span>${t("triageOmega")}</span><span class="key-hint">W</span>
+                </button>
+                <button type="button" class="decision-btn is-exclude ${selected.status === "excluded" ? "active" : ""}" data-triage-action="exclude_prompt">
+                  ${SVG_CROSS}<span>${t("triageExclude")}</span><span class="key-hint">E</span>
+                </button>
+              </div>
+              <button type="button" class="decision-ghost ${selected.status === "blocked" ? "active" : ""}" data-triage-action="blocked">
+                ${SVG_BLOCK}<span>${t("triageBlock")}</span><span class="key-hint">M</span>
               </button>
             </div>
-            <button type="button" class="decision-ghost ${selected.status === "blocked" ? "active" : ""}" data-triage-action="blocked">
-              ${SVG_BLOCK}<span>${t("triageBlock")}</span><span class="key-hint">M</span>
-            </button>
-          </div>
 
-          <div class="triage-summary-bar">
-            <span>${state.lang === "zh" ? "队列进度" : "Queue"}: <strong>${counts.total - counts.pending}/${counts.total}</strong></span>
-            <span>${state.lang === "zh" ? "纳入可用" : "Usable"}: <strong>${counts.included}</strong></span>
-            <span>${state.lang === "zh" ? "复现/反证" : "ω"}: <strong>${counts.omega}</strong></span>
-            <span>${state.lang === "zh" ? "已排除" : "Excluded"}: <strong>${counts.excluded}</strong></span>
-            <span>${state.lang === "zh" ? "阻断" : "Blocked"}: <strong>${counts.blocked}</strong></span>
+            <div class="triage-summary-bar">
+              <span>${state.lang === "zh" ? "当前资料包" : "Packet"}: <strong>${escapeHtml(pktLabel)}</strong></span>
+              <span>${state.lang === "zh" ? "队列进度" : "Queue"}: <strong>${counts.total - counts.pending}/${counts.total}</strong></span>
+              <span>${state.lang === "zh" ? "纳入可用" : "Usable"}: <strong>${counts.included}</strong></span>
+              <span>${state.lang === "zh" ? "复现/反证" : "ω"}: <strong>${counts.omega}</strong></span>
+              <span>${state.lang === "zh" ? "已排除" : "Excluded"}: <strong>${counts.excluded}</strong></span>
+            </div>
           </div>
-        </div>
+        `}
       </div>
     `;
   }
@@ -958,6 +1039,7 @@
             <p style="margin:0 0 10px; max-width:65ch;">${escapeHtml(ch.claim)}</p>
             <div style="font-size:var(--text-sm); color:var(--ink-muted); margin-bottom:10px;">
               Parent Run: <strong>${escapeHtml(ch.parentRunId)}</strong>
+              ${ch.updatedPacketId ? ` → Updated Packet: <strong>${escapeHtml(ch.updatedPacketId)}</strong>` : ""}
               ${ch.childRunId ? ` → Child Run: <strong class="tone-ok">${escapeHtml(ch.childRunId)}</strong>` : ""}
               · Pre-cutoff check: ${ch.evidenceCheckCutoffOk ? "Passed (<= as_of)" : "Pending"}
             </div>
@@ -1035,7 +1117,7 @@
 
         <div class="form-heading">${state.lang === "zh" ? "人工复核工作量记录" : "Human Review Activity Log"}</div>
         <p class="form-help tabular">
-          Elapsed: ${elapsedSec}s · Triaged: ${state.sessionStats.triaged} · Blind evaluations: ${state.sessionStats.evaluationsSubmitted} · Conflicts locked: ${state.sessionStats.conflictsResolved} · Child Runs: ${state.sessionStats.childRunsSpawned}
+          Elapsed: ${elapsedSec}s · Triaged: ${state.sessionStats.triaged} · Packets updated: ${state.sessionStats.packetsUpdated} · Blind evaluations: ${state.sessionStats.evaluationsSubmitted} · Conflicts locked: ${state.sessionStats.conflictsResolved} · Child Runs: ${state.sessionStats.childRunsSpawned}
         </p>
       </main>
     `;
@@ -1094,8 +1176,64 @@
     });
 
     document.querySelectorAll("[data-triage-select]").forEach((btn) => {
-      btn.onclick = () => { state.selectedTriageId = btn.dataset.triageSelect; state.pendingExclusionFor = null; render(); };
+      btn.onclick = () => {
+        state.selectedTriageId = btn.dataset.triageSelect;
+        state.pendingExclusionFor = null;
+        state.addingSupplement = false;
+        render();
+      };
     });
+    document.querySelectorAll("[data-toggle-supplement]").forEach((btn) => {
+      btn.onclick = () => {
+        state.addingSupplement = !state.addingSupplement;
+        state.pendingExclusionFor = null;
+        render();
+      };
+    });
+    const submitSuppBtn = document.querySelector("[data-submit-supplement]");
+    if (submitSuppBtn) {
+      submitSuppBtn.onclick = () => {
+        const obj = currentObject();
+        const cutoff = currentCutoffObj(obj);
+        const title = (document.getElementById("suppTitle") || {}).value.trim();
+        const date = (document.getElementById("suppDate") || {}).value.trim();
+        const doi = (document.getElementById("suppDoi") || {}).value.trim() || "manual-submission";
+        const source = (document.getElementById("suppSource") || {}).value.trim() || "Human Supplement";
+        const section = (document.getElementById("suppSection") || {}).value.trim() || "Methods";
+        const excerpt = (document.getElementById("suppExcerpt") || {}).value.trim();
+        const kindStatus = (document.getElementById("suppKind") || {}).value || "included";
+        if (!title || !excerpt) {
+          showToast(state.lang === "zh" ? "请填写文献标题和关键原文摘录" : "Please enter title and verbatim excerpt");
+          return;
+        }
+        if (date && date > cutoff.date) {
+          showToast(state.lang === "zh" ? `日期 ${date} 晚于当前切片 ${cutoff.date}，禁止纳入` : `Date ${date} exceeds cutoff ${cutoff.date}`);
+          return;
+        }
+        const newVer = bumpPacketVersion(obj.id, cutoff.date);
+        const newId = `TR-SUPP-${obj.triageItems.length + 1}`;
+        obj.triageItems.unshift({
+          id: newId,
+          kind: kindStatus === "omega" ? "corroboration" : "downstream",
+          year: date || cutoff.date,
+          cutoffMin: cutoff.date,
+          source,
+          doi,
+          title,
+          section,
+          page: "PAGE 1",
+          matchedTokens: obj.identifiers.slice(0, 2),
+          excerpt,
+          status: kindStatus,
+          exclusionReason: "",
+          humanSupplemented: true
+        });
+        state.selectedTriageId = newId;
+        state.addingSupplement = false;
+        showToast(state.lang === "zh" ? `已生成新版资料包 PKT-${cutoff.date.slice(0, 4)}-v${newVer} 并加入重评队列` : `Created updated packet PKT-${cutoff.date.slice(0, 4)}-v${newVer}`);
+        render();
+      };
+    }
     document.querySelectorAll("[data-triage-action]").forEach((btn) => {
       btn.onclick = () => handleTriageDecision(btn.dataset.triageAction);
     });
@@ -1272,10 +1410,12 @@
       btn.onclick = () => {
         const ch = obj.challenges.find((c) => c.id === btn.dataset.approveChallenge);
         if (!ch) return;
+        const newVer = bumpPacketVersion(obj.id, ch.targetCutoff);
+        ch.updatedPacketId = `PKT-${ch.targetCutoff.slice(0, 4)}-v${newVer}`;
         ch.childRunId = `${ch.parentRunId.replace("-P01", "")}-C01`;
         ch.status = "approved";
         state.sessionStats.childRunsSpawned += 1;
-        showToast(`CorrectionRecord approved -> ${ch.childRunId}`);
+        showToast(`Updated ${ch.updatedPacketId} -> spawned ${ch.childRunId}`);
         render();
       };
     });

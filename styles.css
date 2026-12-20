@@ -577,6 +577,36 @@ kbd {
   border-right: 1px solid var(--border);
   overflow-y: auto;
   max-height: calc(100vh - 170px);
+  display: flex;
+  flex-direction: column;
+}
+
+.triage-list-head {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-rail);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
+.packet-id {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.supplement-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+@media (max-width: 760px) {
+  .supplement-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .triage-row {
