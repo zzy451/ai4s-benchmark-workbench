@@ -382,6 +382,16 @@
 
     const showExclusionPicker = state.pendingExclusionFor === selected.id;
 
+    const counts = {
+      total: items.length,
+      included: items.filter((i) => i.status === "included").length,
+      omega: items.filter((i) => i.status === "omega").length,
+      excluded: items.filter((i) => i.status === "excluded").length,
+      blocked: items.filter((i) => i.status === "blocked").length,
+      pending: items.filter((i) => i.status === "pending").length
+    };
+    const isSubstantiveSection = ["Methods", "Results", "Materials", "Proofs", "Implementation", "Correction Notice"].includes(selected.section);
+
     return `
       <div class="triage-grid">
         <div class="triage-list">
@@ -409,7 +419,30 @@
 
           <div class="passage-quote">${highlightExcerpt(selected.excerpt, selected.matchedTokens)}</div>
 
-          ${selected.exclusionReason ? `<p class="form-help" style="margin:0;">Exclusion reason: ${escapeHtml(selected.exclusionReason)}</p>` : ""}
+          <div class="triage-checks">
+            <div class="triage-check-item">
+              <span class="triage-check-label">${state.lang === "zh" ? "正文位置硬规则" : "Section Eligibility Rule"}</span>
+              <span class="triage-check-val ${isSubstantiveSection ? "tone-ok" : "tone-warn"}">
+                ${isSubstantiveSection
+                  ? (state.lang === "zh" ? `${selected.section} 段 · 满足实质使用位置要求` : `${selected.section} · Eligible substantive section`)
+                  : (state.lang === "zh" ? `${selected.section} 段 · 疑似仅背景提及，建议核查排除` : `${selected.section} · Background section; verify exclusion`)}
+              </span>
+            </div>
+            <div class="triage-check-item">
+              <span class="triage-check-label">${state.lang === "zh" ? "历史时间边界核验" : "Temporal Cutoff Check"}</span>
+              <span class="triage-check-val tabular">${escapeHtml(selected.year)} <= ${escapeHtml(cutoff.date)} (${state.lang === "zh" ? "时间合法" : "Valid"})</span>
+            </div>
+            <div class="triage-check-item">
+              <span class="triage-check-label">${state.lang === "zh" ? "锁定对象标识符命中" : "Locked Identifier Match"}</span>
+              <span class="triage-check-val">${escapeHtml((selected.matchedTokens || []).join(", "))}</span>
+            </div>
+            <div class="triage-check-item">
+              <span class="triage-check-label">${state.lang === "zh" ? "对象本体归属" : "Target Object Identity"}</span>
+              <span class="triage-check-val">${escapeHtml(obj.name)} · ${escapeHtml(obj.subtype)}</span>
+            </div>
+          </div>
+
+          ${selected.exclusionReason ? `<p class="form-help" style="margin:0;">${state.lang === "zh" ? "已记录排除原因：" : "Recorded exclusion reason: "}${escapeHtml(selected.exclusionReason)}</p>` : ""}
 
           ${showExclusionPicker ? `
             <div class="editorial-note" style="margin-top:0;">
@@ -421,6 +454,11 @@
               </div>
             </div>
           ` : ""}
+
+          <div>
+            <label class="field-label" style="margin-top:0;">${state.lang === "zh" ? "审核备注（可选，随核验记录留档）" : "Reviewer Note (optional, logged with decision)"}</label>
+            <textarea class="input-textarea" style="min-height:56px;" data-triage-note="${selected.id}" placeholder="${state.lang === "zh" ? "补充记录版本边界、实验对照或排除依据..." : "Add brief note on version scope, controls, or exclusion basis..."}">${escapeHtml(selected.note || "")}</textarea>
+          </div>
 
           <div class="action-bar">
             <div class="decision-dock" role="group" aria-label="Primary Triage Decision">
@@ -438,13 +476,21 @@
               ${SVG_BLOCK}<span>${t("triageBlock")}</span><span class="key-hint">M</span>
             </button>
           </div>
+
+          <div class="triage-summary-bar">
+            <span>${state.lang === "zh" ? "队列进度" : "Queue"}: <strong>${counts.total - counts.pending}/${counts.total}</strong></span>
+            <span>${state.lang === "zh" ? "纳入可用" : "Usable"}: <strong>${counts.included}</strong></span>
+            <span>${state.lang === "zh" ? "复现/反证" : "ω"}: <strong>${counts.omega}</strong></span>
+            <span>${state.lang === "zh" ? "已排除" : "Excluded"}: <strong>${counts.excluded}</strong></span>
+            <span>${state.lang === "zh" ? "阻断" : "Blocked"}: <strong>${counts.blocked}</strong></span>
+          </div>
         </div>
       </div>
     `;
   }
 
-  /* ================= SHARED READER + OUTLINER ================= */
-  function renderReaderAndOutliner(obj, cutoff) {
+  /* ================= SHARED READER WITH COMPACT INLINE EVIDENCE TRAY ================= */
+  function renderReaderPane(obj, cutoff) {
     const doc = obj.documents[state.activeDocIndex] || obj.documents[0];
     const chips = getChips(obj.id);
 
@@ -459,7 +505,7 @@
             <button type="button" class="doc-tab ${i === state.activeDocIndex ? "active" : ""}" data-doc-tab="${i}">${escapeHtml(d.tabLabel)}</button>
           `).join("")}
         </div>
-        <div class="pane-body">
+        <div class="pane-body" style="flex:1;">
           <p class="form-help">${escapeHtml(doc.citation)}</p>
           ${doc.passages.map((p) => `
             <article class="reader-passage" id="passage-${p.id}">
@@ -471,27 +517,15 @@
             </article>
           `).join("")}
         </div>
-      </div>
-
-      <div class="pane pane-outliner">
-        <div class="pane-head">
-          <h2 class="pane-title">${t("outlinerTitle")}</h2>
-          <span class="tabular" style="font-size:var(--text-sm); color:var(--ink-muted);">${chips.length}</span>
-        </div>
-        <div class="pane-body">
-          ${chips.length === 0 ? `<p class="form-help">${t("noChips")}</p>` : `
-            <div class="chip-list">
-              ${chips.map((c) => `
-                <div class="evidence-entry" data-jump-passage="${c.passageId}">
-                  <div class="evidence-entry-head">
-                    <span class="evidence-entry-id">${escapeHtml(c.id)}</span>
-                    <span class="evidence-entry-page">${escapeHtml(c.page)}</span>
-                  </div>
-                  <div class="evidence-entry-quote">${escapeHtml(c.quote)}</div>
-                </div>
-              `).join("")}
-            </div>
-          `}
+        <div class="evidence-tray">
+          <span class="evidence-tray-label">${t("outlinerTitle")} (${chips.length}):</span>
+          ${chips.length === 0
+            ? `<span style="color:var(--ink-muted);">${state.lang === "zh" ? "点击段落「+ 存为证据」添加引用" : "Click '+ Pin evidence' above"}</span>`
+            : chips.map((c) => `
+              <button type="button" class="evidence-tag" data-jump-passage="${c.passageId}" title="${escapeHtml(c.quote)}">
+                <strong>${escapeHtml(c.id)}</strong> · ${escapeHtml(c.page)}
+              </button>
+            `).join("")}
         </div>
       </div>
     `;
@@ -522,8 +556,8 @@
     const errors = validateOvl(form, chips);
 
     return `
-      <div class="eval-3pane">
-        ${renderReaderAndOutliner(obj, cutoff)}
+      <div class="eval-2pane">
+        ${renderReaderPane(obj, cutoff)}
 
         <div class="pane">
           <div class="pane-head">
@@ -652,8 +686,8 @@
     if (form.g3 > g3Max) form.g3 = g3Max;
 
     return `
-      <div class="eval-3pane">
-        ${renderReaderAndOutliner(obj, cutoff)}
+      <div class="eval-2pane">
+        ${renderReaderPane(obj, cutoff)}
 
         <div class="pane">
           <div class="pane-head">
@@ -1067,6 +1101,12 @@
     });
     document.querySelectorAll("[data-confirm-exclude]").forEach((btn) => {
       btn.onclick = () => handleTriageDecision("excluded", btn.dataset.confirmExclude);
+    });
+    document.querySelectorAll("[data-triage-note]").forEach((el) => {
+      el.oninput = () => {
+        const item = currentObject().triageItems.find((i) => i.id === el.dataset.triageNote);
+        if (item) item.note = el.value;
+      };
     });
 
     document.querySelectorAll("[data-doc-tab]").forEach((btn) => {
