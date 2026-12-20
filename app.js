@@ -259,7 +259,7 @@
 
     root.innerHTML = `
       <div class="app-layout">
-        ${renderObjectRail(obj)}
+        ${renderObjectRail(obj, cutoff, blind)}
         <main class="main-canvas">
           ${renderObjectMasthead(obj, cutoff, blind)}
           ${renderActiveMode(obj, cutoff)}
@@ -269,24 +269,48 @@
     bindEvents();
   }
 
-  function renderObjectRail(activeObj) {
+  function renderObjectRail(activeObj, cutoff, blind) {
     return `
-      <aside class="object-rail" aria-label="Scientific Objects">
-        <div class="rail-heading">${t("railHeading")}</div>
-        ${DATA.objects.map((o) => {
-          const latest = o.cutoffs[o.cutoffs.length - 1];
-          const domain = state.lang === "zh" ? o.domainZh : o.domainEn;
-          const active = o.id === activeObj.id;
-          return `
-            <button type="button" class="object-item ${active ? "active" : ""}" data-select-object="${o.id}">
-              <div class="object-item-head">
-                <span class="object-item-name">${escapeHtml(o.name)}</span>
-                <span class="object-item-score">${isBlindMode() && active ? "Blind" : latest.score.toFixed(1)}</span>
-              </div>
-              <div class="object-item-meta">${escapeHtml(domain)}</div>
-            </button>
-          `;
-        }).join("")}
+      <aside class="object-rail" aria-label="Scientific Objects and Timeline">
+        <div class="rail-section">
+          <div class="rail-heading">${t("railHeading")}</div>
+          ${DATA.objects.map((o) => {
+            const latest = o.cutoffs[o.cutoffs.length - 1];
+            const domain = state.lang === "zh" ? o.domainZh : o.domainEn;
+            const active = o.id === activeObj.id;
+            return `
+              <button type="button" class="object-item ${active ? "active" : ""}" data-select-object="${o.id}">
+                <div class="object-item-head">
+                  <span class="object-item-name">${escapeHtml(o.name)}</span>
+                  <span class="object-item-score">${blind && active ? "Blind" : latest.score.toFixed(1)}</span>
+                </div>
+                <div class="object-item-meta">${escapeHtml(domain)}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+
+        <div class="rail-section">
+          <div class="rail-heading">${t("timelineLabel")}</div>
+          <div class="v-timeline">
+            ${activeObj.cutoffs.map((c) => {
+              const isFutureLocked = blind && c.date > cutoff.date;
+              const isActive = c.date === cutoff.date;
+              return `
+                <button
+                  type="button"
+                  class="v-step ${isActive ? "active" : ""} ${isFutureLocked ? "locked" : ""}"
+                  data-select-cutoff="${c.date}"
+                  ${isFutureLocked ? "disabled" : ""}
+                >
+                  <span class="v-step-dot" aria-hidden="true"></span>
+                  <span class="v-step-date">${escapeHtml(c.date)}</span>
+                  <span class="v-step-milestone">${isFutureLocked ? t("lockedFuture") : escapeHtml(c.milestone)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
       </aside>
     `;
   }
@@ -301,7 +325,10 @@
       <header class="object-masthead">
         <div class="masthead-row">
           <div>
-            <h1 class="object-title">${escapeHtml(obj.name)}</h1>
+            <div class="object-title-group">
+              <h1 class="object-title">${escapeHtml(obj.name)}</h1>
+              <span class="cutoff-inline">as_of ${escapeHtml(cutoff.date)} · ${escapeHtml(cutoff.milestone)}</span>
+            </div>
             <p class="object-subtitle">${escapeHtml(sub)}</p>
           </div>
           <div class="blind-note ${blind ? "is-blind" : ""}">
@@ -310,30 +337,7 @@
           </div>
         </div>
 
-        <div class="timeline-strip">
-          <span class="timeline-caption">${t("timelineLabel")}</span>
-          <div class="timeline-track">
-            ${obj.cutoffs.map((c, idx) => {
-              const isFutureLocked = blind && c.date > cutoff.date;
-              const isActive = c.date === cutoff.date;
-              return `
-                ${idx > 0 ? '<span class="step-line" aria-hidden="true"></span>' : ""}
-                <button
-                  type="button"
-                  class="timeline-step ${isActive ? "active" : ""} ${isFutureLocked ? "locked" : ""}"
-                  data-select-cutoff="${c.date}"
-                  ${isFutureLocked ? "disabled" : ""}
-                >
-                  <span class="step-dot" aria-hidden="true"></span>
-                  <span class="step-date">${escapeHtml(c.date)}</span>
-                  <span class="step-milestone">${isFutureLocked ? t("lockedFuture") : escapeHtml(c.milestone)}</span>
-                </button>
-              `;
-            }).join("")}
-          </div>
-        </div>
-
-        <div class="mode-tabs" role="tablist" aria-label="Task Modes">
+        <div class="mode-tabs" role="tablist" aria-label="Task Modes" style="border-top:none;">
           <button type="button" class="mode-tab ${state.mode === "triage" ? "active" : ""}" data-mode="triage">
             ${t("modeTriage")} <span class="mode-count">${openTriage}/${obj.triageItems.length}</span>
           </button>
@@ -379,17 +383,6 @@
     const showExclusionPicker = state.pendingExclusionFor === selected.id;
 
     return `
-      <div class="workspace-toolbar">
-        <div class="shortcut-row">
-          <span>${t("triageShortcuts")}</span>
-          <span><kbd>I</kbd> ${t("triageInclude")}</span>
-          <span><kbd>W</kbd> ${t("triageOmega")}</span>
-          <span><kbd>E</kbd> ${t("triageExclude")}</span>
-          <span><kbd>M</kbd> ${t("triageBlock")}</span>
-        </div>
-        <span class="tabular">as_of <= ${escapeHtml(cutoff.date)}</span>
-      </div>
-
       <div class="triage-grid">
         <div class="triage-list">
           ${items.map((item) => `
@@ -405,25 +398,29 @@
 
         <div class="triage-detail">
           <div>
-            <div class="triage-row-meta" style="margin-bottom:8px;">
-              <span>${escapeHtml(selected.source)} · DOI: ${escapeHtml(selected.doi)}</span>
+            <h2 class="article-title">${escapeHtml(selected.title)}</h2>
+            <div class="meta-strip">
+              <span><strong>${escapeHtml(selected.source)}</strong></span>
+              <span class="tabular">DOI: ${escapeHtml(selected.doi)}</span>
+              <span class="tabular">${escapeHtml(selected.year)}</span>
               <span class="tabular">${escapeHtml(selected.page)} · ${escapeHtml(selected.section)}</span>
             </div>
-            <h2 class="article-title">${escapeHtml(selected.title)}</h2>
-            <div class="passage-quote">${highlightExcerpt(selected.excerpt, selected.matchedTokens)}</div>
-            ${selected.exclusionReason ? `<p class="form-help" style="margin-top:14px;">Exclusion reason: ${escapeHtml(selected.exclusionReason)}</p>` : ""}
-
-            ${showExclusionPicker ? `
-              <div class="editorial-note">
-                <div style="font-weight:600; color:var(--ink-primary); margin-bottom:8px;">${t("exclusionPrompt")}</div>
-                <div style="display:flex; flex-direction:column; gap:6px;">
-                  ${t("exclusionReasons").map((reason) => `
-                    <button type="button" class="btn" style="justify-content:flex-start;" data-confirm-exclude="${escapeHtml(reason)}">${escapeHtml(reason)}</button>
-                  `).join("")}
-                </div>
-              </div>
-            ` : ""}
           </div>
+
+          <div class="passage-quote">${highlightExcerpt(selected.excerpt, selected.matchedTokens)}</div>
+
+          ${selected.exclusionReason ? `<p class="form-help" style="margin:0;">Exclusion reason: ${escapeHtml(selected.exclusionReason)}</p>` : ""}
+
+          ${showExclusionPicker ? `
+            <div class="editorial-note" style="margin-top:0;">
+              <div style="font-weight:600; color:var(--ink-primary); margin-bottom:8px;">${t("exclusionPrompt")}</div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${t("exclusionReasons").map((reason) => `
+                  <button type="button" class="btn" style="justify-content:flex-start;" data-confirm-exclude="${escapeHtml(reason)}">${escapeHtml(reason)}</button>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
 
           <div class="action-bar">
             <div class="decision-dock" role="group" aria-label="Primary Triage Decision">
