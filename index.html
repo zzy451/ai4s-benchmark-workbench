@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI4S Benchmark · Expert Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,600;0,6..72,700;1,6..72,500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-title">AI4S Benchmark</span>
+      <span class="brand-sub" id="brandSub">Living Scientific Object Expert Workbench</span>
+    </div>
+    <nav class="top-nav" aria-label="Primary">
+      <button type="button" class="nav-tab active" data-view="workbench" id="navWorkbench">工作台</button>
+      <button type="button" class="nav-tab" data-view="audit" id="navAudit">一致率与审计</button>
+    </nav>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" class="active" data-lang="zh">中文</button>
+      <span aria-hidden="true">/</span>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <div id="appRoot"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
