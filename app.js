@@ -15,7 +15,7 @@
       navWorkbench: "工作台",
       navAudit: "一致率与审计",
       railHeading: "科学对象",
-      timelineLabel: "历史切片 as_of(t)",
+      timelineLabel: "历史评估截止日",
       blindActive: "盲评隔离：已屏蔽截止日后版本、引用量与 AI 评分",
       blindBrowse: "档案视图：可查看全部历史切片",
       lockedFuture: "盲评锁定",
@@ -34,9 +34,9 @@
         "仅在 Introduction / Related Work 背景提及",
         "仅在常规多榜单跑分表中顺手汇报成绩",
         "名称巧合，非同一科学对象本体",
-        "发表时间晚于当前 cutoff 截止日"
+        "发表时间晚于当前评估截止日"
       ],
-      readerTitle: "盲化原文证据包（仅 <= as_of）",
+      readerTitle: "盲化原文证据包（仅限截止日前文献）",
       outlinerTitle: "证据大纲",
       pinEvidence: "+ 存为证据",
       noChips: "在左栏点击任意段落的「+ 存为证据」，自动生成带页码定位的 E# 编号。",
@@ -61,7 +61,7 @@
       navWorkbench: "Workbench",
       navAudit: "Agreement & Audit",
       railHeading: "Scientific Objects",
-      timelineLabel: "Cutoff as_of(t)",
+      timelineLabel: "Evaluation Cutoff",
       blindActive: "Blind mode: future releases, citations, and AI votes hidden",
       blindBrowse: "Record view: full longitudinal timeline unlocked",
       lockedFuture: "Locked",
@@ -80,16 +80,16 @@
         "Background mention only (Introduction / Related Work)",
         "Routine multi-benchmark leaderboard table only",
         "Name collision, different scientific object",
-        "Published after target as_of(t) cutoff"
+        "Published after target evaluation cutoff date"
       ],
-      readerTitle: "Blinded Source Packet (<= as_of)",
+      readerTitle: "Blinded Source Packet (up to cutoff date)",
       outlinerTitle: "Evidence Outliner",
       pinEvidence: "+ Pin evidence",
       noChips: "Click '+ Pin evidence' on any passage to create a grounded E# reference.",
       ovlFormTitle: "OVL Assessment",
       scoreFormTitle: "SCORE Assessment",
       submitAndExport: "Validate & Export JSON",
-      conflictEmpty: "No open Unit Card locks, Tier-2 conflicts, or Pass B approvals for this object.",
+      conflictEmpty: "No open scope locks, reviewer disagreements, or cross-year revisions for this object.",
       resolveLock: "Lock Decision & Export",
       approveChildRun: "Approve & Update Packet → Spawn Child Run",
       newChallengeTitle: "Submit External Challenge / Appeal",
@@ -340,7 +340,7 @@
           <div>
             <div class="object-title-group">
               <h1 class="object-title">${escapeHtml(obj.name)}</h1>
-              <span class="cutoff-inline">as_of ${escapeHtml(cutoff.date)} · ${escapeHtml(cutoff.milestone)}</span>
+              <span class="cutoff-inline">${state.lang === "zh" ? "截至 " : "Cutoff: "}${escapeHtml(cutoff.date)} · ${escapeHtml(cutoff.milestone)}</span>
             </div>
             <p class="object-subtitle">${escapeHtml(sub)}</p>
           </div>
@@ -877,12 +877,12 @@
         <div class="seg-strip">
           ${obj.conflicts.map((c, idx) => `
             <button type="button" class="${idx === state.conflictIndex ? "active" : ""}" data-conflict-idx="${idx}">
-              ${c.type === "unit_lock" ? "Unit Card Lock" : c.type === "b_r_revision" ? "Pass B Revision (B-R)" : "Tier-2 / r3 Panel"}
+              ${c.type === "unit_lock" ? (state.lang === "zh" ? "评估单元锁卡" : "Unit Scope Lock") : c.type === "b_r_revision" ? (state.lang === "zh" ? "跨年修订审批" : "Cross-Year Revision") : (state.lang === "zh" ? "双评仲裁会审" : "Reviewer Arbitration")}
               (${c.status === "resolved" ? "Locked" : "Open"})
             </button>
           `).join("")}
         </div>
-        <span class="tabular">cutoff: ${escapeHtml(conf.cutoff)} · ${escapeHtml(conf.reasonCode)}</span>
+        <span class="tabular">${state.lang === "zh" ? "评估截止日：" : "Evaluation Date: "}${escapeHtml(conf.cutoff)} · ${escapeHtml(conf.reasonCode)}</span>
       </div>
 
       <div class="content-pad">
@@ -904,7 +904,7 @@
             </div>
           </div>
 
-          <label class="field-label">Approval Mode (Pass B Revision Lock)</label>
+          <label class="field-label">${state.lang === "zh" ? "修订依据类型" : "Revision Basis"}</label>
           <select class="input-select" id="brModeSelect" style="max-width:320px;">
             ${conf.allowedModes.map((m) => `<option value="${m}">${m}</option>`).join("")}
           </select>
@@ -927,9 +927,9 @@
           </div>
 
           <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:10px;">
-            <label class="checklist-row"><input type="radio" name="verdictChoice" value="accept_a" checked /> Accept A (r1)</label>
-            <label class="checklist-row"><input type="radio" name="verdictChoice" value="accept_b" /> Accept B (r2)</label>
-            <label class="checklist-row"><input type="radio" name="verdictChoice" value="synthesize" /> Synthesize & Lock Custom</label>
+            <label class="checklist-row"><input type="radio" name="verdictChoice" value="accept_a" checked /> ${state.lang === "zh" ? "采信独立评审员 A" : "Accept Reviewer A"}</label>
+            <label class="checklist-row"><input type="radio" name="verdictChoice" value="accept_b" /> ${state.lang === "zh" ? "采信独立评审员 B" : "Accept Reviewer B"}</label>
+            <label class="checklist-row"><input type="radio" name="verdictChoice" value="synthesize" /> ${state.lang === "zh" ? "综合修订并锁定" : "Synthesize & Lock"}</label>
           </div>
         `}
 
@@ -1041,7 +1041,7 @@
               Parent Run: <strong>${escapeHtml(ch.parentRunId)}</strong>
               ${ch.updatedPacketId ? ` → Updated Packet: <strong>${escapeHtml(ch.updatedPacketId)}</strong>` : ""}
               ${ch.childRunId ? ` → Child Run: <strong class="tone-ok">${escapeHtml(ch.childRunId)}</strong>` : ""}
-              · Pre-cutoff check: ${ch.evidenceCheckCutoffOk ? "Passed (<= as_of)" : "Pending"}
+              · ${state.lang === "zh" ? "截止日前证据核验：" : "Pre-cutoff verification: "}${ch.evidenceCheckCutoffOk ? (state.lang === "zh" ? "通过（早于评估截止日）" : "Passed (prior to cutoff date)") : "Pending"}
             </div>
             ${ch.childRunId ? "" : `
               <button type="button" class="btn btn-primary" data-approve-challenge="${ch.id}">${t("approveChildRun")}</button>
@@ -1051,7 +1051,7 @@
 
         <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border);">
           <div class="form-heading">${t("newChallengeTitle")}</div>
-          <textarea class="input-textarea" id="newChallengeInput" placeholder="${state.lang === "zh" ? "输入针对当前 cutoff 的漏引证据 DOI 或事实更正说明..." : "Enter missing pre-cutoff DOI or factual correction claim..."}"></textarea>
+          <textarea class="input-textarea" id="newChallengeInput" placeholder="${state.lang === "zh" ? "输入针对当前评估截止日的漏引证据 DOI 或事实更正说明..." : "Enter missing pre-cutoff DOI or factual correction claim..."}"></textarea>
           <div class="action-bar" style="border-top:none; padding-top:10px;">
             <button type="button" class="btn" data-submit-challenge>${t("submitChallenge")}</button>
           </div>

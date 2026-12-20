@@ -36,8 +36,8 @@ window.BENCHMARK_DATA = {
     {
       id: "OBJ-ALPHAFOLD",
       name: "AlphaFold",
-      subtitleZh: "生物分子结构预测系统谱系 (AF1 / AF2 / Multimer / AF3 + AlphaFold DB)",
-      subtitleEn: "Biomolecular structure prediction system lineage (AF1, AF2, Multimer, AF3 + AlphaFold DB)",
+      subtitleZh: "生物分子结构预测系统谱系（AlphaFold 1 / AlphaFold 2 / AlphaFold-Multimer / AlphaFold 3 与 AlphaFold DB）",
+      subtitleEn: "Biomolecular structure prediction system lineage (AlphaFold 1, AlphaFold 2, AlphaFold-Multimer, AlphaFold 3 & AlphaFold DB)",
       domainCode: "06",
       domainZh: "06 生命科学",
       domainEn: "06 Life Sciences",
@@ -45,13 +45,13 @@ window.BENCHMARK_DATA = {
       role: "producer_system_or_instrument",
       subtype: "software_system",
       steward: "Google DeepMind & Isomorphic Labs",
-      lockedIdentity: "Continuously stewarded deep-learning biomolecular structure prediction system evolving from single-chain potentials (AF1) through atomic end-to-end monomer (AF2) and multimer complexes (AF-Multimer) to unified biomolecular interaction diffusion (AF3), with AlphaFold DB as a 0-hop materialized carrier.",
+      lockedIdentity: "Continuously stewarded deep-learning biomolecular structure prediction system evolving from single-chain potentials (AlphaFold 1) through atomic end-to-end monomer (AlphaFold 2) and multimer complexes (AlphaFold-Multimer) to unified biomolecular interaction diffusion (AlphaFold 3), with AlphaFold DB as a 0-hop materialized carrier.",
       identifiers: ["AlphaFold", "AlphaFold2", "AlphaFold-Multimer", "AlphaFold 3", "AlphaFold DB"],
       cutoffs: [
         {
           date: "2020-01-15",
           label: "2020-01",
-          milestone: "AF1",
+          milestone: "AlphaFold 1",
           versionTitle: "Improved protein structure prediction using potentials from deep learning",
           doi: "10.1038/s41586-019-1923-7",
           score: 51.57,
@@ -67,7 +67,7 @@ window.BENCHMARK_DATA = {
         {
           date: "2021-12-31",
           label: "2021-12",
-          milestone: "AF2 + Multimer",
+          milestone: "AlphaFold 2 / Multimer",
           versionTitle: "Highly accurate protein structure prediction with AlphaFold",
           doi: "10.1038/s41586-021-03819-2",
           score: 81.41,
@@ -99,7 +99,7 @@ window.BENCHMARK_DATA = {
         {
           date: "2024-12-31",
           label: "2024-12",
-          milestone: "AF3",
+          milestone: "AlphaFold 3",
           versionTitle: "Accurate structure prediction of biomolecular interactions with AlphaFold 3",
           doi: "10.1038/s41586-024-07487-w",
           score: 83.37,
@@ -115,8 +115,8 @@ window.BENCHMARK_DATA = {
         {
           date: "2026-12-10",
           label: "2026-12",
-          milestone: "Latest Cutoff",
-          versionTitle: "AlphaFold Lineage (AF1-AF3 + AlphaFold DB)",
+          milestone: "2026 Assessment",
+          versionTitle: "AlphaFold Lineage (AlphaFold 1 to AlphaFold 3 & AlphaFold DB)",
           doi: "10.1038/s41586-024-07487-w",
           score: 86.03,
           ovl: "O3 / V4 / L0",
@@ -199,7 +199,7 @@ window.BENCHMARK_DATA = {
       documents: [
         {
           id: "DOC-AF2-MAIN",
-          tabLabel: "Main Paper (AF2, 2021)",
+          tabLabel: "Main Paper (AlphaFold 2, 2021)",
           citation: "Jumper et al., Nature 596, 583-589 (2021-07-15)",
           passages: [
             {
@@ -257,16 +257,16 @@ window.BENCHMARK_DATA = {
           titleZh: "Unit Card 核心主张边界分歧 (单链单体 vs 多聚体复合物)",
           titleEn: "Unit Card scope mismatch (monomeric chains vs multimeric complexes)",
           raterA: {
-            slot: "Anonymous Rater A (r1)",
+            slot: "Independent Reviewer A",
             coreClaim: "Atomic-accuracy 3D structure prediction for monomeric single-chain protein domains from amino acid sequence.",
             scopeIn: "Single-chain monomeric protein targets with objective X-ray / cryo-EM ground truth (CASP14).",
             scopeOut: "Excludes small-molecule ligands, nucleic acids, and unverified multi-chain stoichiometry.",
             evidenceRef: "P4 [PAGE 7]"
           },
           raterB: {
-            slot: "Anonymous Rater B (r2)",
+            slot: "Independent Reviewer B",
             coreClaim: "End-to-end atomic 3D prediction of monomeric proteins and multi-chain protein complexes.",
-            scopeIn: "Monomeric domains (AF2, 2021-07) plus multi-chain complexes (AF-Multimer, 2021-10).",
+            scopeIn: "Monomeric domains (AlphaFold 2, 2021-07) plus multi-chain complexes (AlphaFold-Multimer, 2021-10).",
             scopeOut: "Excludes small-molecule ligands and RNA/DNA complexes.",
             evidenceRef: "TR-AF-04 [PAGE 1]"
           },
@@ -277,8 +277,8 @@ window.BENCHMARK_DATA = {
           type: "b_r_revision",
           cutoff: "2022-12-31",
           reasonCode: "Cross-Year Revision Approval",
-          titleZh: "Pass B 跨年修订审批：2022 AlphaFold DB 基础设施部署 (V2 -> V4)",
-          titleEn: "Pass B cross-year revision approval: 2022 AlphaFold DB deployment (V2 -> V4)",
+          titleZh: "跨年修订审批：2022 AlphaFold DB 基础设施部署 (V2 -> V4)",
+          titleEn: "Cross-year revision approval: 2022 AlphaFold DB deployment (V2 -> V4)",
           priorCutoff: "2021-12-31",
           priorState: "O3 / V2 / L0 (Local & Universal)",
           proposedState: "O3 / V4 / L0 (Universal Track via V2 -> V4 dual gate)",
@@ -442,8 +442,8 @@ window.BENCHMARK_DATA = {
           type: "b_r_revision",
           cutoff: "2026-12-10",
           reasonCode: "Cross-Year Revision Approval",
-          titleZh: "Pass B 官方勘误审批：2026 Nature Correction 对 W 置信与 V2* 的影响",
-          titleEn: "Pass B erratum approval: 2026 Nature Correction impact on W multiplier and V2*",
+          titleZh: "官方勘误修订审批：2026 Nature Author Correction 对 W 置信与 V2* 的影响",
+          titleEn: "Official erratum revision approval: 2026 Nature Author Correction impact on W multiplier and V2*",
           priorCutoff: "2025-12-31",
           priorState: "W3 (Score 47.53) | O4 / V2* / L2",
           proposedState: "W2 (Score 33.37) | O4 / V2* / L2 (Contestation reinforced, O4/L2 unchanged)",
@@ -534,7 +534,7 @@ window.BENCHMARK_DATA = {
         {
           date: "2026-12-10",
           label: "2026-12",
-          milestone: "Latest Cutoff",
+          milestone: "2026 Assessment",
           versionTitle: "SINDy Lineage (16 cross-domain branches)",
           doi: "10.1073/pnas.1517384113",
           score: 76.51,
@@ -610,17 +610,17 @@ window.BENCHMARK_DATA = {
           type: "tier2_panel",
           cutoff: "2019-12-31",
           reasonCode: "Dual-Rater Spread Arbitration",
-          titleZh: "SCORE 双评分差 > 15 分触发 r3 仲裁 (r1=77.58 vs r2=54.05)",
-          titleEn: "SCORE dual-rater spread > 15.0 triggering r3 arbitration (r1=77.58 vs r2=54.05)",
+          titleZh: "SCORE 双评审分差 > 15 分触发第三方仲裁（评审员 A: 77.58 vs 评审员 B: 54.05）",
+          titleEn: "SCORE dual-reviewer spread > 15.0 triggering third-party arbitration (Reviewer A: 77.58 vs Reviewer B: 54.05)",
           raterA: {
-            slot: "Anonymous Rater A (r1)",
+            slot: "Independent Reviewer A",
             coreClaim: "Assigned W3 (0.90) on controlled benchmark suite + independent chemical kinetics extension.",
             scopeIn: "U_dir = 0.577, U_gen = 0.813 -> S = 77.58",
             scopeOut: "No unresolved scope contestation.",
             evidenceRef: "P1 [PAGE 1]"
           },
           raterB: {
-            slot: "Anonymous Rater B (r2)",
+            slot: "Independent Reviewer B",
             coreClaim: "Assigned W2 (0.65) citing noise sensitivity in high-dimensional derivative estimation.",
             scopeIn: "U_dir = 0.464, U_gen = 0.813 -> S = 54.05",
             scopeOut: "Flagged numerical differentiation noise as partial limitation.",
@@ -682,7 +682,7 @@ window.BENCHMARK_DATA = {
         {
           date: "2026-12-10",
           label: "2026-12",
-          milestone: "Latest Cutoff",
+          milestone: "2026 Assessment",
           versionTitle: "Halicin (SU3327) Longitudinal Cutoff",
           doi: "10.1016/j.cell.2020.01.021",
           score: 51.18,
@@ -745,14 +745,14 @@ window.BENCHMARK_DATA = {
           titleZh: "本体边界锁卡：评估对象是活性分子 Halicin 还是筛选模型 Chemprop",
           titleEn: "Entity boundary lock: bioactive molecule Halicin vs screening model Chemprop",
           raterA: {
-            slot: "Anonymous Rater A (r1)",
+            slot: "Independent Reviewer A",
             coreClaim: "Halicin (SU3327) as a novel broad-spectrum antibacterial molecule (discovered_entity_or_proof).",
             scopeIn: "In vitro & in vivo antibacterial efficacy of SU3327.",
             scopeOut: "Excludes general-purpose Chemprop library adoption unrelated to Halicin.",
             evidenceRef: "P2 [PAGE 8]"
           },
           raterB: {
-            slot: "Anonymous Rater B (r2)",
+            slot: "Independent Reviewer B",
             coreClaim: "Chemprop deep learning antibiotic virtual screening pipeline (producer_system).",
             scopeIn: "Molecular property prediction across chemical libraries.",
             scopeOut: "Treats Halicin as one example output.",
